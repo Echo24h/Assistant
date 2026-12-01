@@ -589,6 +589,12 @@ fr = "Curcuma frais"
 en = "Fresh turmeric"
 aisle = "fruits et légumes"
 
+[vegetable_mix]
+fr = "Mix légumes"
+en = "Vegetable mix"
+aisle = "fruits et légumes"
+aliases = ["sachet mix légumes", "mélange de légumes", "légumes pour wok", "légumes émincés"]
+
 # --- boulangerie ---
 
 [bread]
