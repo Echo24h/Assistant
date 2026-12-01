@@ -43,8 +43,9 @@ if [ -z "$(value ASSISTANT_WEB_USERS)" ]; then
 fi
 
 # --- data folder: created by us (not by Docker, which would make it root's) ---
-data="$(value ASSISTANT_DATA_HOST)"
+data="$(value ASSISTANT_DATA_DIR)"
 data="${data:-$HOME/.local/share/assistant}"
+case "$data" in "~"*) data="$HOME${data#\~}" ;; esac  # ~/... -> /home/you/...
 mkdir -p "$data"
 chmod 700 "$data"
 

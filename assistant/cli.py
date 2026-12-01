@@ -142,8 +142,8 @@ def restore(cfg, args: list[str]) -> None:
     if len(args) != 1 or not Path(args[0]).is_file():
         sys.exit("Usage: python -m assistant restore FILE  (see: python -m assistant backup list)")
     if web_server_running(cfg.web_port):
-        sys.exit("The web interface is running: stop it first "
-                 "(systemctl --user stop assistant-web, or Ctrl+C), then try again.")
+        sys.exit("The web interface is running: stop it first (Ctrl+C on make dev), "
+                 "then try again. With Docker, make restore stops it for you.")
     print(f"Replace the data in {cfg.data_dir} with {args[0]}?")
     if not confirm_in_terminal("The current database is kept as assistant.db.before-restore-..."):
         return print("Nothing changed.")
@@ -184,7 +184,7 @@ def main() -> None:
 
     _, owner = open_database(cfg)  # the terminal acts as the owner
     agent = build_agent(cfg, confirm_in_terminal, owner, calendar, gmail)
-    if args == ["brief"]:  # one question, then exit (later: run by cron)
+    if args == ["brief"]:  # one question, then exit
         ask_and_print(agent, BRIEF_PROMPT)
     else:
         chat(agent, cfg.model)

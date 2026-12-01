@@ -14,11 +14,13 @@ x-assistant: &assistant
   build: .
   image: assistant
   env_file: .env
-  environment:
-    ASSISTANT_DATA_DIR: /data             # over the value of .env (a host path)
+  environment:                            # over the values of .env:
+    ASSISTANT_DATA_DIR: /data             # (in .env: the folder on the host, below)
+    ASSISTANT_WEB_PORT: "8765"            # the port of deploy/tailscale-serve.json
+    ASSISTANT_WEB_DEV_USER: ""            # never: it would let in requests without identity
     TZ: ${ASSISTANT_TIMEZONE:-Europe/Zurich}
   volumes:
-    - ${ASSISTANT_DATA_HOST:-${HOME}/.local/share/assistant}:/data
+    - ${ASSISTANT_DATA_DIR:-~/.local/share/assistant}:/data
   user: "${UID:-1000}:${GID:-1000}"     # the host user: files stay yours
   restart: unless-stopped
 
@@ -30,7 +32,6 @@ services:
       TS_HOSTNAME: assistant
       TS_STATE_DIR: /var/lib/tailscale    # stays logged in across restarts
       TS_SERVE_CONFIG: /config/serve.json
-      TS_AUTHKEY: ${TS_AUTHKEY:-}         # optional; else: a login link in `make logs`
       TS_USERSPACE: "true"                # no extra rights needed on the host
     volumes:
       - tailscale-state:/var/lib/tailscale

@@ -10,7 +10,6 @@ from dotenv import load_dotenv
 @dataclass(frozen=True)
 class Config:
     model: str  # main agent
-    fast_model: str  # simple repeated tasks (email triage, later)
     effort: str  # how hard the model thinks: low / medium / high
     timezone: str  # IANA name, e.g. Europe/Zurich
     language: str  # language of the answers, e.g. French
@@ -19,9 +18,9 @@ class Config:
     data_dir: Path  # real data lives here, outside the repository
     google_client_id: str | None  # OAuth client from Google Cloud (Desktop app)
     google_client_secret: str | None
-    web_port: int  # the web interface listens on 127.0.0.1:web_port only
+    web_port: int  # the page listens on 127.0.0.1:web_port only (8765; fixed in Docker)
     web_users: dict[str, str]  # Tailscale login -> display name
-    web_dev_user: str | None  # local testing without Tailscale (never on a server)
+    web_dev_user: str | None  # `make dev` only: acts as this login without Tailscale
 
     @property
     def db_path(self) -> Path:
@@ -53,7 +52,6 @@ def load_config() -> Config:
     data_dir.chmod(0o700)  # personal data and tokens: only this user can read them
     return Config(
         model=os.getenv("ASSISTANT_MODEL", "claude-haiku-5-5"),
-        fast_model=os.getenv("ASSISTANT_FAST_MODEL", "claude-haiku-5-5"),
         effort=os.getenv("ASSISTANT_EFFORT", "low"),
         timezone=os.getenv("ASSISTANT_TIMEZONE", "Europe/Zurich"),
         language=os.getenv("ASSISTANT_LANGUAGE", "English"),

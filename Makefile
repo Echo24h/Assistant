@@ -4,8 +4,8 @@
 # Develop (venv):   make install && make test
 
 PYTHON := .venv/bin/python
-# Read from .env one line at a time: the keys are never loaded into make.
-DATA   := $(or $(shell grep -s '^ASSISTANT_DATA_HOST=' .env | cut -d= -f2),$(HOME)/.local/share/assistant)
+# The data folder, read from its one line of .env (the keys are never loaded into make).
+DATA   := $(patsubst ~%,$(HOME)%,$(or $(shell grep -s '^ASSISTANT_DATA_DIR=' .env | cut -d= -f2),~/.local/share/assistant))
 # Files written by the containers belong to you (compose.yaml, user:).
 export UID := $(shell id -u)
 export GID := $(shell id -g)
