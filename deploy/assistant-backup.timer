@@ -1,0 +1,18 @@
+# Every night at 03:30. Persistent: if the machine was off at that time,
+# the backup runs as soon as it starts again.
+# Install (with assistant-backup.service):
+#   cp deploy/assistant-backup.* ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now assistant-backup.timer
+#   systemctl --user list-timers          # shows the next run
+
+[Unit]
+Description=Personal assistant, nightly backup
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

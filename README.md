@@ -121,6 +121,8 @@ python -m assistant brief    # morning brief: today's events, important email, t
 python -m assistant web      # chat page for the phone (see above)
 python -m assistant bugs     # bugs reported with 🐞 or in the chat (bugs fix 3)
 python -m assistant products # product requests, and products to fix (products done 3)
+python -m assistant backup   # one backup of the data now (backup list; nightly timer in deploy/)
+python -m assistant restore FILE  # put a backup back (keeps the current data aside)
 pytest                       # tests use fake clients: no API key, no Google account
 ```
 

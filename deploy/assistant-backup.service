@@ -1,0 +1,10 @@
+# One backup of the household's data (python -m assistant backup).
+# Started every night by assistant-backup.timer; see docs/INSTALL.md, "Backups".
+
+[Unit]
+Description=Personal assistant, backup of the data
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Assistant
+ExecStart=%h/Assistant/.venv/bin/python -m assistant backup

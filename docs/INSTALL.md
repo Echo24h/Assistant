@@ -12,8 +12,9 @@ are simply off; without Tailscale, use the terminal.
    - [Add a person to the household](#add-a-person-to-the-household)
 6. [Keep it running (server)](#6-keep-it-running-on-a-server)
 7. [Update](#7-update)
-8. [Move to another machine](#8-move-to-another-machine)
-9. [Troubleshooting](#9-troubleshooting)
+8. [Backups](#8-backups)
+9. [Move to another machine](#9-move-to-another-machine)
+10. [Troubleshooting](#10-troubleshooting)
 
 ## 1. Get the code
 
@@ -204,7 +205,58 @@ systemctl --user restart assistant-web   # or restart `python -m assistant web`
 Then reload the page on the phone. The database upgrades itself on start
 (e.g. new columns), without losing data.
 
-## 8. Move to another machine
+## 8. Backups
+
+`python -m assistant backup` writes one file in
+`~/.local/share/assistant/backups/` (mode 600, folder 700):
+
+```
+assistant-2026-12-01-0330.tar.gz   ->  assistant.db, token.json, tool_calls.jsonl
+```
+
+- The database is copied with SQLite's own backup, so the copy is
+  consistent even while the web page writes; it is checked
+  (`integrity_check`) before the archive is written.
+- The last 14 are kept (`ASSISTANT_BACKUP_KEEP` in `.env`).
+- `.env` is **not** in it (API keys): keep a copy of it apart, e.g. in a
+  password manager.
+- Not encrypted yet: anyone who can read these files can read the data.
+
+**Every night, on the server** (03:30, or at the next start if the
+machine was off):
+
+```bash
+cp deploy/assistant-backup.service deploy/assistant-backup.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now assistant-backup.timer
+systemctl --user list-timers               # next run
+python -m assistant backup list            # what exists
+```
+
+These copies are on the server itself: they protect against mistakes (a
+deleted recipe), **not** against losing the server. From time to time,
+**take them to your PC**, over Tailscale (`assistant` = the server's
+Tailscale name):
+
+```bash
+mkdir -p ~/assistant-backups
+rsync -av assistant:.local/share/assistant/backups/ ~/assistant-backups/
+```
+
+**Restore** (test it once, before you need it):
+
+```bash
+systemctl --user stop assistant-web          # or Ctrl+C on `python -m assistant web`
+python -m assistant restore ~/assistant-backups/assistant-2026-12-01-0330.tar.gz
+systemctl --user start assistant-web
+```
+
+The command refuses while the web interface runs, checks the archive
+first (only the expected files, no path tricks, an intact database), asks
+for confirmation, and keeps the current database as
+`assistant.db.before-restore-...` to go back if it was the wrong file.
+
+## 9. Move to another machine
 
 1. On the new machine: steps 1 and 5 (Tailscale), without filling `.env`.
 2. Copy the secrets and the data, over Tailscale:
@@ -219,7 +271,7 @@ Then reload the page on the phone. The database upgrades itself on start
 The phone address contains the machine name: name the new machine the same
 in Tailscale, or open the new address.
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|

@@ -8,6 +8,7 @@ import anthropic
 
 from .agent import Agent
 from .app import api_error_message, build_agent, connect_google, open_database
+from .backup import backups, make_backup, restore_backup
 from .config import load_config
 from .pricing import cost_usd
 from .services.bugs import image_type
@@ -16,7 +17,11 @@ from .services.products import CATALOG_FILE
 
 
 def confirm_in_terminal(question: str) -> bool:
-    answer = input(f"  ⚠ {question} [y/N] ").strip().lower()
+    try:
+        answer = input(f"  ⚠ {question} [y/N] ").strip().lower()
+    except EOFError:  # no keyboard (script, pipe closed): no answer means no
+        print()
+        return False
     return answer in {"y", "yes", "o", "oui"}
 
 
@@ -94,6 +99,43 @@ def products(cfg, args: list[str]) -> None:
         print(f"  {p['name']}  ({', '.join(where)})")
 
 
+def backup(cfg, args: list[str]) -> None:
+    """backup: write one now (the timer runs this every night). backup list: show them."""
+    folder = cfg.data_dir / "backups"
+    if args == ["list"]:
+        found = backups(folder) if folder.exists() else []
+        for path in found:
+            print(f"  {path.name}  {path.stat().st_size / 1024:.0f} KB")
+        return print(f"{len(found)} backups in {folder}" if found else f"No backup in {folder}.")
+    if args:
+        sys.exit("Usage: python -m assistant backup [list]")
+    path = make_backup(cfg.data_dir, keep=cfg.backup_keep)
+    print(f"Backup written: {path} ({path.stat().st_size / 1024:.0f} KB), "
+          f"the last {cfg.backup_keep} are kept.")
+
+
+def restore(cfg, args: list[str]) -> None:
+    """restore FILE: put a backup in place of the current data (asks first)."""
+    if len(args) != 1 or not Path(args[0]).is_file():
+        sys.exit("Usage: python -m assistant restore FILE  (see: python -m assistant backup list)")
+    if web_server_running(cfg.web_port):
+        sys.exit("The web interface is running: stop it first "
+                 "(systemctl --user stop assistant-web, or Ctrl+C), then try again.")
+    print(f"Replace the data in {cfg.data_dir} with {args[0]}?")
+    if not confirm_in_terminal("The current database is kept as assistant.db.before-restore-..."):
+        return print("Nothing changed.")
+    kept = restore_backup(Path(args[0]), cfg.data_dir)
+    print(f"Restored. The previous database is kept in {kept}.")
+
+
+def web_server_running(port: int) -> bool:
+    """Is something answering on 127.0.0.1:port (our web interface)?"""
+    import socket
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> None:
     cfg = load_config()
     args = sys.argv[1:]
@@ -103,8 +145,13 @@ def main() -> None:
         return bugs(cfg, args[1:])
     if args[:1] == ["products"]:
         return products(cfg, args[1:])
+    if args[:1] == ["backup"]:
+        return backup(cfg, args[1:])
+    if args[:1] == ["restore"]:
+        return restore(cfg, args[1:])
     if args not in ([], ["brief"], ["web"]):
-        sys.exit("Usage: python -m assistant [login | brief | web | bugs | products]")
+        sys.exit("Usage: python -m assistant "
+                 "[login | brief | web | bugs | products | backup | restore FILE]")
 
     calendar, gmail = connect_google(cfg, interactive=False)
 

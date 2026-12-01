@@ -15,6 +15,7 @@ class Config:
     timezone: str  # IANA name, e.g. Europe/Zurich
     language: str  # language of the answers, e.g. French
     currency: str  # for the shared expenses, e.g. CHF
+    backup_keep: int  # how many daily backups to keep (python -m assistant backup)
     data_dir: Path  # real data lives here, outside the repository
     google_client_id: str | None  # OAuth client from Google Cloud (Desktop app)
     google_client_secret: str | None
@@ -57,6 +58,7 @@ def load_config() -> Config:
         timezone=os.getenv("ASSISTANT_TIMEZONE", "Europe/Zurich"),
         language=os.getenv("ASSISTANT_LANGUAGE", "English"),
         currency=os.getenv("ASSISTANT_CURRENCY", "CHF"),
+        backup_keep=int(os.getenv("ASSISTANT_BACKUP_KEEP", "14")),
         data_dir=data_dir,
         google_client_id=os.getenv("GOOGLE_CLIENT_ID") or None,
         google_client_secret=os.getenv("GOOGLE_CLIENT_SECRET") or None,
