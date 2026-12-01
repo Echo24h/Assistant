@@ -14,7 +14,7 @@ Setup steps (Tailscale sharing, `.env`): [INSTALL.md](INSTALL.md#add-a-person-to
   (`users` table); nobody is ever deleted, because tasks and expenses
   refer to them.
 - **The first person is the owner**: the Google accounts connected with
-  `python -m assistant login` are theirs, and the terminal acts in their
+  `make login` are theirs, and the terminal acts in their
   name.
 - A request is identified by the `Tailscale-User-Login` header, set by
   Tailscale itself. A login that is not in the list gets HTTP 403.
@@ -73,7 +73,7 @@ and re-encoded in the browser, which drops the photo's metadata such as
 GPS position; checked as a real JPEG/PNG on the server, never served back
 by the web page). It stays on the server (no
 GitHub issue: that would be a way out to the internet); the owner reads
-it with `python -m assistant bugs` and closes it with `bugs fix ID`.
+it with `make bugs` and closes it with `python -m assistant bugs fix ID`.
 
 ## How shared data works
 
@@ -84,7 +84,7 @@ it with `python -m assistant bugs` and closes it with `bugs fix ID`.
   ignoring case, accents and simple plurals ("tomates", "pq"); anything
   else is refused, with close names as suggestions — never guessed. A
   missing product can be requested (button in the page, or the chat); the
-  developer sees the requests with `python -m assistant products`, adds
+  developer sees the requests with `make products`, adds
   the product to the file and restarts. A recipe imported from a website
   keeps its unknown ingredients as text at the end of the steps.
 - **Shopping list**: a recipe is scaled to the number of people, and the

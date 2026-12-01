@@ -25,7 +25,7 @@ def connect_google(cfg, interactive: bool):
         creds = get_credentials(cfg.google_client_id, cfg.google_client_secret,
                                 cfg.google_token_path, interactive)
     except LoginRequired:
-        print("(Google off: run `python -m assistant login` first)")
+        print("(Google off: run `make login` first)")
         return None, None
     calendar = Calendar(google_service("calendar", "v3", creds), cfg.timezone)
     gmail = Gmail(google_service("gmail", "v1", creds))

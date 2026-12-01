@@ -83,20 +83,18 @@ All settings and secrets live in `.env` (never committed). Personal data
    - create an OAuth client of type *Desktop app* and copy its id and
      secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
    - log in once (opens the browser, saves a token):
-     `python -m assistant login`.
+     `make login`.
 
    In *Testing* mode Google expires the login after 7 days: run
-   `python -m assistant login` again.
+   `make login` again.
 
 ## Phone access (Tailscale)
 
-`python -m assistant web` serves a small chat page on `127.0.0.1` only.
-[Tailscale](https://tailscale.com) makes it reachable from my phone,
-anywhere, without opening any port:
-
-```bash
-sudo tailscale serve --bg 8765   # HTTPS, visible only to my own devices
-```
+`make web` serves a small chat page on `127.0.0.1` only, and publishes it
+with [Tailscale](https://tailscale.com) (`tailscale serve`): HTTPS, visible
+only to my own devices, reachable from my phone anywhere, no port opened.
+It asks for sudo only the first time, and refuses to start if Tailscale
+Funnel (publication on the internet) is on.
 
 - Requests are accepted only from Tailscale logins listed in
   `ASSISTANT_WEB_USERS` (header `Tailscale-User-Login`).
@@ -118,14 +116,15 @@ sudo tailscale serve --bg 8765   # HTTPS, visible only to my own devices
 ## Run it
 
 ```bash
-python -m assistant          # chat in the terminal
-python -m assistant brief    # morning brief: today's events, important email, tasks
-python -m assistant web      # chat page for the phone (see above)
-python -m assistant bugs     # bugs reported with 🐞 or in the chat (bugs fix 3)
-python -m assistant products # product requests, and products to fix (products done 3)
-python -m assistant backup   # one backup of the data now (backup list; nightly timer in deploy/)
-python -m assistant restore FILE  # put a backup back (keeps the current data aside)
-pytest                       # tests use fake clients: no API key, no Google account
+make chat       # chat in the terminal
+make brief      # morning brief: today's events, important email, tasks
+make web        # chat page for the phone (see above)
+make bugs       # bugs reported with 🐞 or in the chat
+make products   # product requests, and products to fix
+make backup     # one backup of the data now (make backups: list them)
+make restore FILE=...   # put a backup back (keeps the current data aside)
+make test       # tests use fake clients: no API key, no Google account
+make help       # every command; each one is a line of the Makefile
 ```
 
 Code map, in three layers:

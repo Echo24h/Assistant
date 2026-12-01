@@ -89,21 +89,21 @@ One Google OAuth client serves both services. In
    verified (it is yours): *Continue*.
 
    ```bash
-   python -m assistant login
+   make login
    ```
 
    The token is saved to `~/.local/share/assistant/token.json` (mode 600).
 
 In *Testing* mode, Google expires the login **after 7 days**: run
-`python -m assistant login` again. To avoid it, set the app to
+`make login` again. To avoid it, set the app to
 *In production* in *Audience* (still only usable by you; Google only
 reviews apps that ask for sensitive scopes for other users).
 
 ## 4. First run
 
 ```bash
-python -m assistant          # chat in the terminal (quit: empty line or Ctrl+D)
-python -m assistant brief    # morning brief: events, important email, tasks
+make chat     # chat in the terminal (quit: empty line or Ctrl+D)
+make brief    # morning brief: events, important email, tasks
 ```
 
 Every change to the calendar, and every deletion, asks for confirmation
@@ -133,18 +133,20 @@ opening a port.
    ASSISTANT_WEB_USERS=you@gmail.com=YourName
    ```
 
-5. Start the page and publish it on the tailnet:
+5. Start the page and publish it on the tailnet, in one command:
 
    ```bash
-   python -m assistant web          # keep this terminal open
-   sudo tailscale serve --bg 8765   # once; it is remembered
+   make web    # keep this terminal open
    ```
 
-6. On the phone, open the `https://<machine>.<tailnet>.ts.net/` address
-   printed by `tailscale serve`, then *Share* → *Add to Home Screen*.
+   The first time, it runs `sudo tailscale serve --bg 8765` (your password
+   is asked; Tailscale remembers it after). The next times it sees the
+   page is already published and only starts it. It **refuses to start if
+   Funnel is on** (the page would be on the internet).
 
-Check that only the tailnet sees it: `tailscale serve status` must say
-*tailnet only*, never *Funnel on*.
+6. On the phone, open the `https://<machine>.<tailnet>.ts.net/` address
+   (`tailscale serve status` shows it, and must say *tailnet only*), then
+   *Share* → *Add to Home Screen*.
 
 For a local test without Tailscale, set `ASSISTANT_WEB_DEV_USER` to an
 allowed login and open http://127.0.0.1:8765. Never set it on a server.
@@ -176,30 +178,20 @@ or your email: the Google tools are given to the owner only, in code.
 
 ## 6. Keep it running on a server
 
-On a VPS or a Raspberry Pi, a systemd user service restarts the page
-automatically, and a timer makes a backup every night (the repository must
-be in `~/Assistant`). In one command: `make services`. Step by step:
+On a VPS or a Raspberry Pi, a systemd user service keeps the page running
+(restarted if it stops, started at boot, kept after logout), and a timer
+makes a backup every night. The repository must be in `~/Assistant`.
 
 ```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/assistant-web.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now assistant-web
-loginctl enable-linger $USER     # keep running after logout
-sudo tailscale serve --bg 8765
+make services    # publishes on the tailnet (as make web), installs and starts both
 ```
 
-Logs: `journalctl --user -u assistant-web -f`.
+Then: `make stop`, `make start`, `make logs`.
 
 ## 7. Update
 
-`make update` does all of this:
-
 ```bash
-git pull
-pip install -e '.[dev]'    # if dependencies changed
-pytest
-systemctl --user restart assistant-web   # or restart `python -m assistant web`
+make update   # git pull, dependencies, tests, then restarts the service if it runs
 ```
 
 Then reload the page on the phone. The database upgrades itself on start
@@ -207,7 +199,7 @@ Then reload the page on the phone. The database upgrades itself on start
 
 ## 8. Backups
 
-`python -m assistant backup` writes one file in
+`make backup` writes one file in
 `~/.local/share/assistant/backups/` (mode 600, folder 700):
 
 ```
@@ -223,14 +215,11 @@ assistant-2026-12-01-0330.tar.gz   ->  assistant.db, token.json, tool_calls.json
 - Not encrypted yet: anyone who can read these files can read the data.
 
 **Every night, on the server** (03:30, or at the next start if the
-machine was off):
+machine was off): installed by `make services`.
 
 ```bash
-cp deploy/assistant-backup.service deploy/assistant-backup.timer ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now assistant-backup.timer
-systemctl --user list-timers               # next run
-python -m assistant backup list            # what exists
+make backups                      # what exists
+systemctl --user list-timers      # when the next one runs
 ```
 
 These copies are on the server itself: they protect against mistakes (a
@@ -246,9 +235,9 @@ rsync -av assistant:.local/share/assistant/backups/ ~/assistant-backups/
 **Restore** (test it once, before you need it):
 
 ```bash
-systemctl --user stop assistant-web          # or Ctrl+C on `python -m assistant web`
-python -m assistant restore ~/assistant-backups/assistant-2026-12-01-0330.tar.gz
-systemctl --user start assistant-web
+make stop                     # or Ctrl+C on `make web`
+make restore FILE=~/assistant-backups/assistant-2026-12-01-0330.tar.gz
+make start
 ```
 
 The command refuses while the web interface runs, checks the archive
@@ -275,9 +264,9 @@ in Tailscale, or open the new address.
 
 | Symptom | Cause and fix |
 |---|---|
-| `(Google off: run python -m assistant login first)` | token expired (7 days in Testing) or a new scope is needed: `python -m assistant login` |
+| `(Google off: run make login first)` | token expired (7 days in Testing) or a new scope is needed: `make login` |
 | Page answers **403** | your Tailscale login is not in `ASSISTANT_WEB_USERS`, or you opened `127.0.0.1` without `ASSISTANT_WEB_DEV_USER` |
-| Phone cannot connect | Tailscale off on the phone, or `python -m assistant web` not running |
+| Phone cannot connect | Tailscale off on the phone, or the page not running (`make web`, or `make start` on a server) |
 | `Invalid or missing ANTHROPIC_API_KEY` | key missing or wrong in `.env` |
 | `API error 400 ... credit balance` | no credits left in the Anthropic console |
 | Page looks old after an update | reload without cache (Ctrl+Shift+R; on iPhone close and reopen the tab) |
