@@ -4,6 +4,10 @@ Stored locally only. Creating a GitHub issue automatically would give the
 app (and the agent) a way to send data to the internet: not done.
 """
 
+# A method of the classes below is named `list`: postpone annotations so that
+# `list[dict]` still means the type (needed before Python 3.14).
+from __future__ import annotations
+
 import sqlite3
 
 from .users import User

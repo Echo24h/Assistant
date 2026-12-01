@@ -5,6 +5,10 @@ optional quantity and unit. Units are normalized (kg -> g, l -> ml...) so
 that the shopping list can add up the same ingredient from two recipes.
 """
 
+# A method of the classes below is named `list`: postpone annotations so that
+# `list[dict]` still means the type (needed before Python 3.14).
+from __future__ import annotations
+
 import re
 import sqlite3
 

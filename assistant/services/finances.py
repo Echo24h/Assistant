@@ -7,6 +7,10 @@ positive, the others owe them; negative, they owe.
 A repayment is just an expense paid by one, entirely for the other.
 """
 
+# A method of the classes below is named `list`: postpone annotations so that
+# `list[dict]` still means the type (needed before Python 3.14).
+from __future__ import annotations
+
 import sqlite3
 from datetime import date
 from decimal import Decimal, InvalidOperation

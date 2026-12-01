@@ -66,7 +66,8 @@ def test_restore_refuses_a_strange_or_damaged_archive(tmp_path):
     from assistant.backup import restore_backup
     data_dir = tmp_path / "data"
     data_dir.mkdir()
-    open_household(data_dir / "assistant.db", {"me@x.com": "Grégory"})
+    conn, _ = open_household(data_dir / "assistant.db", {"me@x.com": "Grégory"})
+    conn.close()  # else SQLite may still write its journal into the file later
     before = (data_dir / "assistant.db").read_bytes()
 
     def archive_with(name, content):

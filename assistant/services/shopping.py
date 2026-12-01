@@ -5,6 +5,10 @@ not yet in the cart) adds up the quantities instead of making a new line.
 The list is sorted by shop aisle (aisles come from services/products.py).
 """
 
+# A method of the classes below is named `list`: postpone annotations so that
+# `list[dict]` still means the type (needed before Python 3.14).
+from __future__ import annotations
+
 import sqlite3
 
 from .products import Products, aisle_order

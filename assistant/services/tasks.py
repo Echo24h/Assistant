@@ -5,6 +5,10 @@ its owner). A private task is invisible AND untouchable for the others:
 every query below filters with VISIBLE, even when the id is known.
 """
 
+# A method of the classes below is named `list`: postpone annotations so that
+# `list[dict]` still means the type (needed before Python 3.14).
+from __future__ import annotations
+
 import sqlite3
 from datetime import date
 
