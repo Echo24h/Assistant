@@ -61,10 +61,12 @@ you live with, who sees what: [docs/HOUSEHOLD.md](docs/HOUSEHOLD.md). In short:
 
 ```bash
 git clone git@github.com:Echo24h/Assistant.git && cd Assistant
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-cp .env.example .env && chmod 600 .env   # then fill in the keys below
+make install   # Python env, dependencies, .env (never overwritten), secret check
+make test      # then fill in the keys of .env below
 ```
+
+`make help` lists every command (chat, web, brief, backup, restore,
+update, services...).
 
 All settings and secrets live in `.env` (never committed). Personal data
 (SQLite database, Google token, tool-call log) lives in
@@ -143,13 +145,9 @@ assistant/
   app.py      assembles services + agent, shared by cli.py and web/
 ```
 
-A pre-commit hook runs gitleaks with `.gitleaks.toml` to block committed
-secrets (Anthropic keys, Google client secrets):
-
-```bash
-printf '#!/bin/sh\nexec gitleaks protect --staged --redact -c .gitleaks.toml\n' \
-  > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
-```
+A pre-commit hook (installed by `make install`) runs gitleaks with
+`.gitleaks.toml` to block committed secrets (Anthropic keys, Google client
+secrets).
 
 ## Status
 

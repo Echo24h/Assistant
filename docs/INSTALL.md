@@ -22,11 +22,13 @@ Needs Linux or macOS, Python 3.11+ and git.
 
 ```bash
 git clone git@github.com:Echo24h/Assistant.git && cd Assistant
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-cp .env.example .env && chmod 600 .env
-pytest   # fake clients: no key, no network, no cost
+make install   # .venv, dependencies, .env from .env.example (never overwritten),
+               # and a git hook that refuses commits containing secrets
+make test      # fake clients: no key, no network, no cost
 ```
+
+`make help` lists the other commands. Each one is a line of the `Makefile`:
+nothing hidden, the same commands as below work without make.
 
 Where things live:
 
@@ -36,13 +38,8 @@ Where things live:
 | Settings and secrets | `.env` (mode 600) | **never** |
 | Data: tasks (SQLite), Google token, tool-call log | `~/.local/share/assistant/` (mode 700) | **never** |
 
-Optional but recommended, a pre-commit hook that blocks secrets
-([gitleaks](https://github.com/gitleaks/gitleaks) must be installed):
-
-```bash
-printf '#!/bin/sh\nexec gitleaks protect --staged --redact -c .gitleaks.toml\n' \
-  > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
-```
+The secret check needs [gitleaks](https://github.com/gitleaks/gitleaks)
+installed; without it, `make install` warns and commits are refused.
 
 ## 2. Claude API key
 
@@ -180,7 +177,8 @@ or your email: the Google tools are given to the owner only, in code.
 ## 6. Keep it running on a server
 
 On a VPS or a Raspberry Pi, a systemd user service restarts the page
-automatically (the repository must be in `~/Assistant`):
+automatically, and a timer makes a backup every night (the repository must
+be in `~/Assistant`). In one command: `make services`. Step by step:
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -194,6 +192,8 @@ sudo tailscale serve --bg 8765
 Logs: `journalctl --user -u assistant-web -f`.
 
 ## 7. Update
+
+`make update` does all of this:
 
 ```bash
 git pull
