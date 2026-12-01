@@ -55,46 +55,30 @@ Results will be published here.
 
 ## Setup
 
-Full step-by-step guide (Google console, Tailscale, server, update,
-troubleshooting): [docs/INSTALL.md](docs/INSTALL.md). Sharing with the people
-you live with, who sees what: [docs/HOUSEHOLD.md](docs/HOUSEHOLD.md). In short:
-
 ```bash
 git clone git@github.com:Echo24h/Assistant.git && cd Assistant
-make install   # Python env, dependencies, .env (never overwritten), secret check
-make test      # then fill in the keys of .env below
+make setup
 ```
 
-`make help` lists every command (chat, web, brief, backup, restore,
-update, services...).
+One command, with Docker: it asks for the Claude API key and your
+Tailscale login, then starts three containers (`compose.yaml`): Tailscale,
+the page, and a nightly backup. Full guide (Claude and Tailscale accounts,
+optional Google, a second person, backups, moving to another machine):
+[docs/INSTALL.md](docs/INSTALL.md). Sharing with the people you live with:
+[docs/HOUSEHOLD.md](docs/HOUSEHOLD.md).
 
-All settings and secrets live in `.env` (never committed). Personal data
-(SQLite database, Google token, tool-call log) lives in
-`~/.local/share/assistant/`, readable only by you.
-
-1. **Claude**: create an API key at console.anthropic.com and set
-   `ANTHROPIC_API_KEY`.
-2. **Google Calendar and Gmail** (optional; without them those tools are off):
-   - in Google Cloud, create a project, enable the Google Calendar API
-     and the Gmail API;
-   - Google Auth Platform: audience *External*, status *Testing*, add
-     yourself as a test user; data access: only `.../auth/calendar.events`
-     and `.../auth/gmail.readonly`;
-   - create an OAuth client of type *Desktop app* and copy its id and
-     secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
-   - log in once (opens the browser, saves a token):
-     `make login`.
-
-   In *Testing* mode Google expires the login after 7 days: run
-   `make login` again.
+Secrets live in `.env` (mode 600, never committed, never in the image).
+Personal data (SQLite, Google token, log, backups) lives in
+`~/.local/share/assistant/` (mode 700), mounted into the containers.
 
 ## Phone access (Tailscale)
 
-`make web` serves a small chat page on `127.0.0.1` only, and publishes it
-with [Tailscale](https://tailscale.com) (`tailscale serve`): HTTPS, visible
-only to my own devices, reachable from my phone anywhere, no port opened.
-It asks for sudo only the first time, and refuses to start if Tailscale
-Funnel (publication on the internet) is on.
+A [Tailscale](https://tailscale.com) container joins my tailnet as the
+machine **assistant** and publishes the page there only, over HTTPS:
+`https://assistant.<tailnet>.ts.net`, reachable from my phone anywhere, the
+same address on any host. The page itself listens on `127.0.0.1` inside the
+Tailscale container's network: no port is opened on the machine, and
+Funnel (publication on the internet) is never configured.
 
 - Requests are accepted only from Tailscale logins listed in
   `ASSISTANT_WEB_USERS` (header `Tailscale-User-Login`).
@@ -111,19 +95,21 @@ Funnel (publication on the internet) is on.
   is protected against SSRF: http(s) and ports 80/443 only, public
   addresses only (checked at every redirect), and the connection goes to
   the address that was checked (no DNS rebinding).
-- To run it on a server: `deploy/assistant-web.service`.
 
 ## Run it
 
 ```bash
+make setup      # install and start everything (Docker)
+make logs       # what the containers print
 make chat       # chat in the terminal
 make brief      # morning brief: today's events, important email, tasks
-make web        # chat page for the phone (see above)
 make bugs       # bugs reported with 🐞 or in the chat
 make products   # product requests, and products to fix
 make backup     # one backup of the data now (make backups: list them)
 make restore FILE=...   # put a backup back (keeps the current data aside)
-make test       # tests use fake clients: no API key, no Google account
+make update     # latest code, rebuilt and restarted, data kept
+make test       # tests (venv, make install first): fake clients, no API key, no cost
+make dev        # the page on this computer only, as the owner
 make help       # every command; each one is a line of the Makefile
 ```
 

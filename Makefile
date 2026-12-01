@@ -1,19 +1,75 @@
 # Common commands. `make` or `make help` lists them.
-# After `git clone ... && cd Assistant`: `make install`, fill in .env, `make test`.
+#
+# Run it (Docker):  git clone ... && cd Assistant && make setup
+# Develop (venv):   make install && make test
 
 PYTHON := .venv/bin/python
-UNITS  := $(HOME)/.config/systemd/user
-# The web port, read from that ONE line of .env (the keys are not loaded into make).
-PORT   := $(or $(shell grep -s '^ASSISTANT_WEB_PORT=' .env | cut -d= -f2),8765)
+# Read from .env one line at a time: the keys are never loaded into make.
+DATA   := $(or $(shell grep -s '^ASSISTANT_DATA_HOST=' .env | cut -d= -f2),$(HOME)/.local/share/assistant)
+# Files written by the containers belong to you (compose.yaml, user:).
+export UID := $(shell id -u)
+export GID := $(shell id -g)
+# A one-off container with the app's image: no network, the data mounted.
+RUN    := docker compose run --rm --no-deps backup
 
-.PHONY: help install test chat web tailscale brief login bugs products backup backups \
-        restore update services start stop logs
+.PHONY: help setup up down logs login chat brief bugs products backup backups restore update \
+        install test dev
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-install: .venv .env .git/hooks/pre-commit ## Python env, dependencies, .env (never overwritten), secret check
-	@echo "Done. Fill in .env (docs/INSTALL.md), then: make test"
+# --- Run it (Docker) ---
+
+setup: ## Install everything in one command (BACKUP=file to restore one first)
+	@BACKUP="$(BACKUP)" sh deploy/setup.sh
+
+up: ## Build and start (Tailscale, page, nightly backup); again after a change
+	docker compose up -d --build
+
+down: ## Stop everything (the data and the Tailscale login stay)
+	docker compose down
+
+logs: ## Follow what the containers print (Ctrl+C to quit)
+	docker compose logs -f --tail=50
+
+login: ## Connect Google: open the printed link on THIS computer
+	docker compose build -q app
+	docker run --rm -it -p 127.0.0.1:8090:8090 --env-file .env -e ASSISTANT_DATA_DIR=/data \
+	  -e ASSISTANT_LOGIN_PORT=8090 -v $(DATA):/data --user $(UID):$(GID) assistant login
+	docker compose restart app
+
+chat: ## Chat in the terminal (with the running page's data)
+	docker compose exec app python -m assistant
+
+brief: ## Morning brief: events, important email, tasks
+	docker compose exec app python -m assistant brief
+
+bugs: ## Bugs reported with 🐞 or in the chat (close one: make bugs ARGS="fix 3")
+	$(RUN) bugs $(ARGS)
+
+products: ## Product requests and products to fix (make products ARGS="done 3")
+	$(RUN) products $(ARGS)
+
+backup: ## Write a backup of the data now
+	$(RUN) backup
+
+backups: ## List the backups
+	$(RUN) backup list
+
+restore: ## Put a backup back: make restore FILE=path/to/assistant-....tar.gz
+	@test -n "$(FILE)" || { echo "Usage: make restore FILE=path/to/backup.tar.gz (see: make backups)"; exit 1; }
+	docker compose stop app backup
+	docker compose run --rm --no-deps -v "$(abspath $(FILE))":/restore.tar.gz:ro backup restore /restore.tar.gz
+	docker compose start app backup
+
+update: ## Get the latest code and restart with it (data kept)
+	git pull
+	docker compose up -d --build
+
+# --- Develop (venv on this computer) ---
+
+install: .venv .env .git/hooks/pre-commit ## Python env, dependencies, .env, secret check
+	@echo "Done. make test, then make dev (or make setup to run it with Docker)."
 
 # Rebuilt when pyproject.toml (the dependencies) changes.
 .venv: pyproject.toml
@@ -36,67 +92,6 @@ install: .venv .env .git/hooks/pre-commit ## Python env, dependencies, .env (nev
 test: ## Run the tests (fake clients: no API key, no cost)
 	$(PYTHON) -m pytest -q
 
-chat: ## Chat in the terminal
-	$(PYTHON) -m assistant
-
-web: tailscale ## Start the web page, published on your tailnet (phone)
-	$(PYTHON) -m assistant web
-
-# Publish 127.0.0.1:PORT on the tailnet, only if not done yet (sudo only then).
-# Refuses Funnel: the page must never be on the internet.
-tailscale: ## Publish the page on your tailnet only (done by make web and make services)
-	@if ! command -v tailscale >/dev/null; then \
-	  echo "Tailscale is not installed: the page stays local (http://127.0.0.1:$(PORT))."; \
-	elif tailscale serve status 2>/dev/null | grep -qi "funnel on"; then \
-	  echo "STOP: Tailscale Funnel is on, the page would be on the internet."; \
-	  echo "Turn it off: sudo tailscale funnel reset"; exit 1; \
-	elif tailscale serve status 2>/dev/null | grep -q "127.0.0.1:$(PORT)"; then \
-	  echo "Tailscale already publishes the page (tailnet only)."; \
-	else \
-	  sudo tailscale serve --bg $(PORT); \
-	fi
-
-brief: ## Morning brief
-	$(PYTHON) -m assistant brief
-
-login: ## Connect Google (opens the browser)
-	$(PYTHON) -m assistant login
-
-bugs: ## Bugs reported with 🐞 or in the chat (close one: python -m assistant bugs fix 3)
-	$(PYTHON) -m assistant bugs
-
-products: ## Product requests, and products to fix (python -m assistant products done 3)
-	$(PYTHON) -m assistant products
-
-backup: ## Write a backup of the data now
-	$(PYTHON) -m assistant backup
-
-backups: ## List the backups
-	$(PYTHON) -m assistant backup list
-
-restore: ## Put a backup back: make restore FILE=path/to/assistant-....tar.gz
-	@test -n "$(FILE)" || { echo "Usage: make restore FILE=path/to/backup.tar.gz (see: make backups)"; exit 1; }
-	$(PYTHON) -m assistant restore "$(FILE)"
-
-update: ## Get the latest code, test it, restart the service if installed
-	git pull
-	$(PYTHON) -m pip install --quiet -e '.[dev]'
-	$(PYTHON) -m pytest -q
-	@if systemctl --user is-active --quiet assistant-web; then \
-	  systemctl --user restart assistant-web && echo "assistant-web restarted"; fi
-
-start: ## Server: start the web page service
-	systemctl --user start assistant-web
-
-stop: ## Server: stop the web page service (before make restore)
-	systemctl --user stop assistant-web
-
-logs: ## Server: follow the web page logs (Ctrl+C to quit)
-	journalctl --user -u assistant-web -f
-
-services: tailscale ## Server: web page always on + nightly backup (systemd)
-	mkdir -p $(UNITS)
-	cp deploy/assistant-web.service deploy/assistant-backup.service deploy/assistant-backup.timer $(UNITS)/
-	systemctl --user daemon-reload
-	systemctl --user enable --now assistant-web assistant-backup.timer
-	loginctl enable-linger $(USER)
+dev: ## The page on this computer only, as the owner (http://127.0.0.1:8765)
+	ASSISTANT_WEB_DEV_USER=$$(grep '^ASSISTANT_WEB_USERS=' .env | cut -d= -f2 | cut -d= -f1) \
+	  $(PYTHON) -m assistant web

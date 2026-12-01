@@ -1,0 +1,52 @@
+# The assistant with Docker: `make up` (see docs/INSTALL.md).
+#
+#   tailscale  joins your tailnet as the machine "assistant" and publishes the
+#              page there only (HTTPS; Funnel is never on, see the serve file).
+#              The address stays https://assistant.<tailnet>.ts.net on any host.
+#   app        the web page. It shares the tailscale container's network:
+#              no port is opened on the host, only Tailscale reaches it.
+#   backup     one backup of the data every night at 03:30.
+#
+# Secrets: .env (never in the image). Data: a folder of the host, mounted on
+# /data, the same as without Docker (~/.local/share/assistant by default).
+
+x-assistant: &assistant
+  build: .
+  image: assistant
+  env_file: .env
+  environment:
+    ASSISTANT_DATA_DIR: /data             # over the value of .env (a host path)
+    TZ: ${ASSISTANT_TIMEZONE:-Europe/Zurich}
+  volumes:
+    - ${ASSISTANT_DATA_HOST:-${HOME}/.local/share/assistant}:/data
+  user: "${UID:-1000}:${GID:-1000}"     # the host user: files stay yours
+  restart: unless-stopped
+
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.104.5
+    hostname: assistant
+    environment:
+      TS_HOSTNAME: assistant
+      TS_STATE_DIR: /var/lib/tailscale    # stays logged in across restarts
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_AUTHKEY: ${TS_AUTHKEY:-}         # optional; else: a login link in `make logs`
+      TS_USERSPACE: "true"                # no extra rights needed on the host
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./deploy/tailscale-serve.json:/config/serve.json:ro
+    restart: unless-stopped
+
+  app:
+    <<: *assistant
+    command: ["web"]
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+
+  backup:
+    <<: *assistant
+    command: ["backup", "daily"]
+    network_mode: none                    # needs no network at all
+
+volumes:
+  tailscale-state:

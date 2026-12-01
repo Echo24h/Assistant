@@ -1,272 +1,241 @@
 # Install
 
-Step by step, from a fresh machine to the assistant on your phone.
-Steps 3 and 5 are optional: without Google, the calendar and email tools
-are simply off; without Tailscale, use the terminal.
+From a fresh machine to the assistant on your phone, with Docker. To work
+on the code itself, see [Develop](#9-develop-without-docker).
 
-1. [Get the code](#1-get-the-code)
-2. [Claude API key](#2-claude-api-key)
-3. [Google Calendar and Gmail](#3-google-calendar-and-gmail-optional)
-4. [First run](#4-first-run)
-5. [Phone access with Tailscale](#5-phone-access-with-tailscale-optional)
-   - [Add a person to the household](#add-a-person-to-the-household)
-6. [Keep it running (server)](#6-keep-it-running-on-a-server)
-7. [Update](#7-update)
-8. [Backups](#8-backups)
-9. [Move to another machine](#9-move-to-another-machine)
+1. [Install in one command](#1-install-in-one-command)
+2. [Phone access](#2-phone-access)
+3. [Google Calendar and Gmail (optional)](#3-google-calendar-and-gmail-optional)
+4. [Add a person to the household](#4-add-a-person-to-the-household)
+5. [Everyday commands](#5-everyday-commands)
+6. [Update](#6-update)
+7. [Backups](#7-backups)
+8. [Move to another machine](#8-move-to-another-machine)
+9. [Develop (without Docker)](#9-develop-without-docker)
 10. [Troubleshooting](#10-troubleshooting)
 
-## 1. Get the code
+## 1. Install in one command
 
-Needs Linux or macOS, Python 3.11+ and git.
+You need: Linux (Debian, Ubuntu, Raspberry Pi OS...) or macOS, with git,
+make and [Docker](https://docs.docker.com/engine/install/) (on Debian or
+Ubuntu: `curl -fsSL https://get.docker.com | sh`). And two accounts:
+
+- **Claude**: at [console.anthropic.com](https://console.anthropic.com), buy a
+  few dollars of credits (5 $ last a long time with Haiku), set a monthly
+  limit, and create an API key.
+- **[Tailscale](https://tailscale.com)** (free): in its
+  [admin console](https://login.tailscale.com/admin/dns), turn on
+  **MagicDNS** and **HTTPS certificates**. Install the Tailscale app on your
+  phone and sign in.
+
+Then:
 
 ```bash
 git clone git@github.com:Echo24h/Assistant.git && cd Assistant
-make install   # .venv, dependencies, .env from .env.example (never overwritten),
-               # and a git hook that refuses commits containing secrets
-make test      # fake clients: no key, no network, no cost
+make setup
 ```
 
-`make help` lists the other commands. Each one is a line of the `Makefile`:
-nothing hidden, the same commands as below work without make.
+`make setup` (the script `deploy/setup.sh`):
+
+1. checks Docker;
+2. creates `.env` (mode 600) and asks what is missing: your Claude key
+   (hidden while typed), your Tailscale login and your first name. You are
+   the **owner**;
+3. creates the data folder `~/.local/share/assistant` (mode 700);
+4. builds and starts three containers (`compose.yaml`):
+   - `tailscale`: joins your tailnet as the machine **assistant** and
+     publishes the page there only. **Funnel is never on**: the page is
+     never on the internet;
+   - `app`: the page. It uses the network of the tailscale container: no
+     port is opened on the machine;
+   - `backup`: a backup every night at 03:30;
+5. the first time, prints a **Tailscale link**: open it to add the machine
+   "assistant" to your tailnet;
+6. prints the address of the page.
+
+Run it again at any time: it only asks what is still missing, and never
+replaces a value already in `.env`.
 
 Where things live:
 
-| What | Where | Committed? |
-|---|---|---|
-| Code | the repository | yes |
-| Settings and secrets | `.env` (mode 600) | **never** |
-| Data: tasks (SQLite), Google token, tool-call log | `~/.local/share/assistant/` (mode 700) | **never** |
+| What | Where | In git? | In the image? |
+|---|---|---|---|
+| Code | the repository | yes | yes |
+| Secrets and settings | `.env` (mode 600) | **never** | **never** (given at start) |
+| Data: SQLite, Google token, log, backups | `~/.local/share/assistant/` (mode 700) | **never** | **never** (mounted) |
+| Tailscale login of "assistant" | Docker volume `tailscale-state` | no | no |
 
-The secret check needs [gitleaks](https://github.com/gitleaks/gitleaks)
-installed; without it, `make install` warns and commits are refused.
+Other settings in `.env` (defaults are fine): `ASSISTANT_MODEL`
+(`claude-haiku-5-5`), `ASSISTANT_EFFORT` (`low`), `ASSISTANT_TIMEZONE`,
+`ASSISTANT_LANGUAGE`, `ASSISTANT_CURRENCY`, `ASSISTANT_BACKUP_KEEP` (14).
+After a change: `make up`.
 
-## 2. Claude API key
+## 2. Phone access
 
-1. Create an account at [console.anthropic.com](https://console.anthropic.com)
-   and buy a few dollars of credits (5 $ last a long time with Haiku).
-2. *API keys* → *Create key*, then put it in `.env`:
-   `ANTHROPIC_API_KEY=sk-ant-...`
-3. Recommended: set a monthly spend limit in the console.
+Open `https://assistant.<your-tailnet>.ts.net` on the phone (Tailscale on),
+then *Share* → *Add to Home Screen*. The address stays the same if the
+assistant moves to another machine: it is the name of the container on
+your tailnet, not of the computer.
 
-The other settings in `.env.example` have sensible defaults:
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `ASSISTANT_MODEL` | `claude-haiku-5-5` | model of the agent |
-| `ASSISTANT_EFFORT` | `low` | thinking effort (cost) |
-| `ASSISTANT_TIMEZONE` | `Europe/Zurich` | for "tomorrow", event times |
-| `ASSISTANT_LANGUAGE` | `French` | language of the answers |
-| `ASSISTANT_DATA_DIR` | `~/.local/share/assistant` | personal data |
+Only the logins listed in `ASSISTANT_WEB_USERS` get in (Tailscale tells the
+app who is asking); anyone else gets HTTP 403.
 
 ## 3. Google Calendar and Gmail (optional)
 
-One Google OAuth client serves both services. In
-[console.cloud.google.com](https://console.cloud.google.com):
+Without it, the calendar and email tools are simply off. One Google OAuth
+client serves both. In [console.cloud.google.com](https://console.cloud.google.com):
 
 1. Create a project (e.g. "Assistant").
 2. *APIs & Services* → *Library*: enable **Google Calendar API** and
    **Gmail API**.
 3. *Google Auth Platform*:
    - *Branding*: app name and your email;
-   - *Audience*: **External**, status **Testing**, and add your own
-     Google account as a **test user** (*Internal* is only for Workspace
-     organizations);
-   - *Data access*: add only these two scopes:
-     - `https://www.googleapis.com/auth/calendar.events`
-       (events only: it cannot share your calendar);
+   - *Audience*: **External**, and add your own Google account as a **test
+     user**. Then **publish the app (*In production*)**, otherwise Google
+     ends the login every 7 days (it stays usable by you only);
+   - *Data access*: only these two scopes:
+     - `https://www.googleapis.com/auth/calendar.events` (events only: it
+       cannot share your calendar);
      - `https://www.googleapis.com/auth/gmail.readonly` (never send).
-4. *Clients* → *Create client* → type **Desktop app**. Copy the client id
-   and secret into `.env`:
-
-   ```
-   GOOGLE_CLIENT_ID=....apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=GOCSPX-...
-   ```
-
+4. *Clients* → *Create client* → **Desktop app**. Put the id and the secret
+   in `.env` (`GOOGLE_CLIENT_ID=...`, `GOOGLE_CLIENT_SECRET=GOCSPX-...`).
    Do not keep the downloaded JSON file in the repository.
-5. Log in once. It opens the browser; Google warns that the app is not
-   verified (it is yours): *Continue*.
+5. Connect, **on the machine where you have a browser**:
 
    ```bash
    make login
    ```
 
-   The token is saved to `~/.local/share/assistant/token.json` (mode 600).
+   Open the printed link, accept (Google warns the app is not verified: it
+   is yours, *Continue*). Google sends the browser back to
+   `localhost:8090`, which Docker forwards to the container; the token is
+   saved in the data folder (mode 600) and the page restarts with it.
 
-In *Testing* mode, Google expires the login **after 7 days**: run
-`make login` again. To avoid it, set the app to
-*In production* in *Audience* (still only usable by you; Google only
-reviews apps that ask for sensitive scopes for other users).
-
-## 4. First run
-
-```bash
-make chat     # chat in the terminal (quit: empty line or Ctrl+D)
-make brief    # morning brief: events, important email, tasks
-```
-
-Every change to the calendar, and every deletion, asks for confirmation
-(`y` / `n`). Token use is printed at the end.
-
-## 5. Phone access with Tailscale (optional)
-
-The web page listens on `127.0.0.1` only. [Tailscale](https://tailscale.com)
-makes it reachable from your own devices, anywhere, with HTTPS and without
-opening a port.
-
-1. Install Tailscale on the computer and log in:
+   **On a server without a browser**, forward that port from your PC first,
+   then run `make login` on the server and open the link on the PC:
 
    ```bash
-   curl -fsSL https://tailscale.com/install.sh | sh
-   sudo tailscale up
+   ssh -L 8090:localhost:8090 assistant-server   # from the PC, keep it open
    ```
 
-2. Install the Tailscale app on the phone and log in with the **same
-   account**. `tailscale status` should list both devices.
-3. In the [admin console](https://login.tailscale.com/admin/dns), enable
-   **MagicDNS** and **HTTPS certificates**. Leave **Funnel off**: Funnel
-   would publish the page on the internet.
-4. Allow your Tailscale login in `.env` (`login=name`, comma-separated):
-
-   ```
-   ASSISTANT_WEB_USERS=you@gmail.com=YourName
-   ```
-
-5. Start the page and publish it on the tailnet, in one command:
-
-   ```bash
-   make web    # keep this terminal open
-   ```
-
-   The first time, it runs `sudo tailscale serve --bg 8765` (your password
-   is asked; Tailscale remembers it after). The next times it sees the
-   page is already published and only starts it. It **refuses to start if
-   Funnel is on** (the page would be on the internet).
-
-6. On the phone, open the `https://<machine>.<tailnet>.ts.net/` address
-   (`tailscale serve status` shows it, and must say *tailnet only*), then
-   *Share* → *Add to Home Screen*.
-
-For a local test without Tailscale, set `ASSISTANT_WEB_DEV_USER` to an
-allowed login and open http://127.0.0.1:8765. Never set it on a server.
-
-### Add a person to the household
+## 4. Add a person to the household
 
 The other person keeps **their own** Tailscale account and sees **only**
-this machine (Tailscale *machine sharing*), not your other devices.
-Tailscale still tells the app who they are (`Tailscale-User-Login`).
+the machine "assistant" (Tailscale *machine sharing*), not your devices.
 
 1. They install Tailscale on their phone and create an account.
-2. In the [admin console](https://login.tailscale.com/admin/machines),
-   on the assistant's machine: *⋯* → *Share…* → send them the link.
-   They accept it in their Tailscale app.
-3. Add their login to `.env` (the first person stays the owner):
+2. In the [admin console](https://login.tailscale.com/admin/machines), on
+   the machine **assistant**: *⋯* → *Share…* → send them the link; they
+   accept it in their Tailscale app.
+3. Add their login to `.env` (you stay first, the owner), then `make up`:
 
    ```
    ASSISTANT_WEB_USERS=you@gmail.com=You,them@gmail.com=Them
    ```
 
-   Their exact login: in the admin console, *Users* (shared users are
-   listed with the machine), or in their Tailscale app.
-4. Restart the web interface. They open the same `https://...ts.net/`
-   address and add it to their home screen.
-
 What they get: their own chat; the household's to-do list (minus your
-private tasks, 🔒), recipes, shopping list and budget. Not your calendar
-or your email: the Google tools are given to the owner only, in code.
+private tasks, 🔒), recipes, shopping list and budget. Not your calendar or
+your email: the Google tools are given to the owner only, in code. See
+[HOUSEHOLD.md](HOUSEHOLD.md).
 
-## 6. Keep it running on a server
+## 5. Everyday commands
 
-On a VPS or a Raspberry Pi, a systemd user service keeps the page running
-(restarted if it stops, started at boot, kept after logout), and a timer
-makes a backup every night. The repository must be in `~/Assistant`.
-
-```bash
-make services    # publishes on the tailnet (as make web), installs and starts both
-```
-
-Then: `make stop`, `make start`, `make logs`.
-
-## 7. Update
+`make help` lists them; each one is a line of the `Makefile`.
 
 ```bash
-make update   # git pull, dependencies, tests, then restarts the service if it runs
+make logs       # what the containers print (Tailscale link, errors)
+make chat       # chat in the terminal
+make brief      # morning brief
+make bugs       # bugs reported with 🐞 (close one: make bugs ARGS="fix 3")
+make products   # product requests (make products ARGS="done 3")
+make down       # stop everything (data and Tailscale login stay)
+make up         # start again, or apply a change of .env
 ```
 
-Then reload the page on the phone. The database upgrades itself on start
-(e.g. new columns), without losing data.
+## 6. Update
 
-## 8. Backups
+```bash
+make update     # git pull, rebuild, restart; the data is kept
+```
 
-`make backup` writes one file in
+The database upgrades itself on start (new tables, new columns), without
+losing data. Reload the page on the phone.
+
+## 7. Backups
+
+The `backup` container writes one file every night at 03:30, in
 `~/.local/share/assistant/backups/` (mode 600, folder 700):
 
 ```
 assistant-2026-12-01-0330.tar.gz   ->  assistant.db, token.json, tool_calls.jsonl
 ```
 
-- The database is copied with SQLite's own backup, so the copy is
-  consistent even while the web page writes; it is checked
-  (`integrity_check`) before the archive is written.
-- The last 14 are kept (`ASSISTANT_BACKUP_KEEP` in `.env`).
+- The database is copied with SQLite's own backup (consistent even while
+  the page writes) and checked (`integrity_check`) before the archive is
+  written.
+- The last 14 are kept (`ASSISTANT_BACKUP_KEEP`).
 - `.env` is **not** in it (API keys): keep a copy of it apart, e.g. in a
   password manager.
 - Not encrypted yet: anyone who can read these files can read the data.
 
-**Every night, on the server** (03:30, or at the next start if the
-machine was off): installed by `make services`.
-
 ```bash
-make backups                      # what exists
-systemctl --user list-timers      # when the next one runs
+make backup     # one now
+make backups    # the list
 ```
 
-These copies are on the server itself: they protect against mistakes (a
-deleted recipe), **not** against losing the server. From time to time,
-**take them to your PC**, over Tailscale (`assistant` = the server's
-Tailscale name):
+These copies are on the same machine: they protect against mistakes (a
+deleted recipe), **not** against losing the machine. From time to time,
+**take them to your PC** (`assistant-server` = the machine's name on your
+tailnet, with Tailscale SSH or plain SSH):
 
 ```bash
-mkdir -p ~/assistant-backups
-rsync -av assistant:.local/share/assistant/backups/ ~/assistant-backups/
+rsync -av assistant-server:.local/share/assistant/backups/ ~/assistant-backups/
 ```
 
-**Restore** (test it once, before you need it):
+**Restore** (try it once, before you need it):
 
 ```bash
-make stop                     # or Ctrl+C on `make web`
 make restore FILE=~/assistant-backups/assistant-2026-12-01-0330.tar.gz
-make start
 ```
 
-The command refuses while the web interface runs, checks the archive
-first (only the expected files, no path tricks, an intact database), asks
-for confirmation, and keeps the current database as
-`assistant.db.before-restore-...` to go back if it was the wrong file.
+It stops the page, checks the archive first (only the expected files, no
+path tricks, an intact database), asks for confirmation, keeps the current
+database as `assistant.db.before-restore-...` (to go back if it was the
+wrong file), then starts the page again.
 
-## 9. Move to another machine
+## 8. Move to another machine
 
-1. On the new machine: steps 1 and 5 (Tailscale), without filling `.env`.
-2. Copy the secrets and the data, over Tailscale:
+On the new machine, with a backup taken from the old one:
 
-   ```bash
-   scp .env new-machine:Assistant/.env
-   rsync -a ~/.local/share/assistant/ new-machine:.local/share/assistant/
-   ```
+```bash
+git clone git@github.com:Echo24h/Assistant.git && cd Assistant
+make setup BACKUP=~/assistant-backups/assistant-2026-12-01-0330.tar.gz
+```
 
-3. Step 6 on the new machine, then stop the old one.
+Then on the old machine: `make down`, and remove the old machine
+"assistant" in the Tailscale admin console, so that the new one gets the
+name (and the phone the same address).
 
-The phone address contains the machine name: name the new machine the same
-in Tailscale, or open the new address.
+## 9. Develop (without Docker)
+
+To change the code, run the tests and the page on your computer:
+
+```bash
+make install    # .venv, dependencies, .env (never overwritten), a git hook
+                # that refuses commits containing secrets (needs gitleaks)
+make test       # fake clients: no key, no network, no cost
+make dev        # the page on http://127.0.0.1:8765, as the owner, no Tailscale
+```
 
 ## 10. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `(Google off: run make login first)` | token expired (7 days in Testing) or a new scope is needed: `make login` |
-| Page answers **403** | your Tailscale login is not in `ASSISTANT_WEB_USERS`, or you opened `127.0.0.1` without `ASSISTANT_WEB_DEV_USER` |
-| Phone cannot connect | Tailscale off on the phone, or the page not running (`make web`, or `make start` on a server) |
-| `Invalid or missing ANTHROPIC_API_KEY` | key missing or wrong in `.env` |
+| `make setup` waits for Tailscale | the link to open is in `make logs` (container `tailscale`) |
+| Page answers **403** | your Tailscale login is not in `ASSISTANT_WEB_USERS` (`make up` after a change) |
+| Phone cannot connect | Tailscale off on the phone, or the containers stopped (`make up`, `make logs`) |
+| No `https://` address | HTTPS certificates are off in the Tailscale admin console |
+| `(Google off: run make login first)` in `make logs` | no token yet, or it expired (7 days while the Google app is in *Testing*): `make login` |
+| `Invalid or missing ANTHROPIC_API_KEY` | key missing or wrong in `.env`, then `make up` |
 | `API error 400 ... credit balance` | no credits left in the Anthropic console |
 | Page looks old after an update | reload without cache (Ctrl+Shift+R; on iPhone close and reopen the tab) |

@@ -288,7 +288,7 @@ def serve(cfg, calendar, gmail) -> None:
         raise SystemExit("Set ASSISTANT_WEB_USERS in .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", cfg.web_port), make_handler(App(cfg, calendar, gmail)))
     print(f"Web interface on http://127.0.0.1:{cfg.web_port} (local only).")
-    print(f"For the phone: sudo tailscale serve --bg {cfg.web_port}")
+    print("Reachable from the phone when published by Tailscale (make up, see docs/INSTALL.md).")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

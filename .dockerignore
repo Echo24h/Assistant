@@ -1,0 +1,11 @@
+# Never in the image: secrets, personal data, local environments.
+.env
+.git
+.venv
+**/__pycache__
+.pytest_cache
+*.egg-info
+*.db
+token*.json
+credentials*.json
+data/

@@ -8,6 +8,7 @@ One token for every Google service the agent uses. Scopes are the minimum
 """
 
 import json
+import os
 from pathlib import Path
 
 from google.auth.exceptions import RefreshError
@@ -48,6 +49,21 @@ def load_token(token_path: Path) -> Credentials | None:
     return Credentials.from_authorized_user_file(str(token_path), SCOPES)
 
 
+def login_in_browser(flow: InstalledAppFlow) -> Credentials:
+    """Google's consent page, then Google sends the browser back to us.
+
+    On a computer: a free port, and the browser opens by itself.
+    In a container (ASSISTANT_LOGIN_PORT set, see the Makefile): no browser
+    inside, so the link is printed; Google comes back to localhost:PORT,
+    which Docker forwards into the container (listening on all interfaces).
+    """
+    port = os.getenv("ASSISTANT_LOGIN_PORT")
+    if not port:
+        return flow.run_local_server(port=0)  # opens the browser
+    return flow.run_local_server(host="localhost", bind_addr="0.0.0.0", port=int(port),
+                                 open_browser=False)
+
+
 def get_credentials(client_id: str, client_secret: str, token_path: Path,
                     interactive: bool) -> Credentials:
     """Return valid Google credentials.
@@ -71,7 +87,7 @@ def get_credentials(client_id: str, client_secret: str, token_path: Path,
         if not interactive:
             raise LoginRequired()
         flow = InstalledAppFlow.from_client_config(client_config(client_id, client_secret), SCOPES)
-        creds = flow.run_local_server(port=0)  # opens the browser
+        creds = login_in_browser(flow)
 
     token_path.write_text(creds.to_json())
     token_path.chmod(0o600)

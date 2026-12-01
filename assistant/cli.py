@@ -100,18 +100,41 @@ def products(cfg, args: list[str]) -> None:
 
 
 def backup(cfg, args: list[str]) -> None:
-    """backup: write one now (the timer runs this every night). backup list: show them."""
+    """backup: write one now. backup list: show them. backup daily: one every night
+    at 03:30, forever (the backup container of compose.yaml runs this)."""
     folder = cfg.data_dir / "backups"
     if args == ["list"]:
         found = backups(folder) if folder.exists() else []
         for path in found:
             print(f"  {path.name}  {path.stat().st_size / 1024:.0f} KB")
         return print(f"{len(found)} backups in {folder}" if found else f"No backup in {folder}.")
+    if args == ["daily"]:
+        return backup_every_night(cfg)
     if args:
-        sys.exit("Usage: python -m assistant backup [list]")
+        sys.exit("Usage: python -m assistant backup [list | daily]")
     path = make_backup(cfg.data_dir, keep=cfg.backup_keep)
     print(f"Backup written: {path} ({path.stat().st_size / 1024:.0f} KB), "
           f"the last {cfg.backup_keep} are kept.")
+
+
+def backup_every_night(cfg, at: str = "03:30") -> None:
+    """Sleep until the next 03:30 (local time), write a backup, again. A failed
+    backup is printed (docker compose logs) and tried again the next night."""
+    import time
+    from datetime import datetime, timedelta
+    hour, minute = map(int, at.split(":"))
+    while True:
+        now = datetime.now()
+        target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if target <= now:
+            target += timedelta(days=1)
+        print(f"Next backup: {target:%Y-%m-%d %H:%M}", flush=True)
+        time.sleep((target - now).total_seconds())
+        try:
+            path = make_backup(cfg.data_dir, keep=cfg.backup_keep)
+            print(f"Backup written: {path.name}", flush=True)
+        except Exception as e:  # never stop the loop: tomorrow is another try
+            print(f"Backup FAILED: {e}", flush=True)
 
 
 def restore(cfg, args: list[str]) -> None:

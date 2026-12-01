@@ -254,6 +254,26 @@ expense_shares(expense_id → expenses CASCADE, user_id → users, amount_cents)
 - Mesuré : 2e message 0,00007 $ au lieu de 0,0006 $ (≈ 8× moins cher) ; le
   1er coûte un peu plus (écriture ×1,25). Coût en $ affiché sous chaque message.
 
+### Déploiement avec Docker (décidé le 01.12.2026)
+- `make setup` : une commande. Elle pose 3 questions (clé Claude, login
+  Tailscale, prénom), crée `.env` (600) et le dossier de données (700),
+  puis démarre `compose.yaml`.
+- Trois conteneurs : `tailscale` (la machine « assistant » sur le tailnet,
+  publication HTTPS sur le tailnet seulement, jamais Funnel), `app` (réseau
+  du conteneur tailscale : aucun port ouvert sur l'hôte), `backup` (chaque
+  nuit à 3 h 30, sans réseau).
+- L'adresse `https://assistant.<tailnet>.ts.net` ne change plus en
+  changeant de machine. Plus de systemd ni de sudo pour Tailscale.
+- Secrets dans `.env` (jamais dans l'image), données dans un dossier de
+  l'hôte monté sur `/data` (le même qu'avant : rien à migrer).
+- Venv gardé pour développer et tester (`make install`, `make test`,
+  `make dev`).
+- Trouvé grâce à l'image Python 3.12 : les annotations `list[dict]` dans des
+  classes qui ont une méthode `list` cassaient avant Python 3.14 ; la suite
+  de tests passe maintenant sur 3.11, 3.12 et 3.14.
+- À faire plus tard : la page « Réglages » (foyer, langue, devise dans la
+  base ; `.env` pour les secrets seulement).
+
 ### Migration vers un serveur
 - Code par `git clone`, `.env` par `scp`, données par `rsync`
   (`~/.local/share/assistant/`) ; service `deploy/assistant-web.service`.
