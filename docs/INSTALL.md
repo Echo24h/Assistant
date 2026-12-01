@@ -35,26 +35,16 @@ git clone git@github.com:Echo24h/Assistant.git && cd Assistant
 make setup
 ```
 
-`make setup` (the script `deploy/setup.sh`):
+It asks for your Claude key (hidden while typed), your Tailscale login and
+your first name (you are the **owner**), then starts three containers
+(`compose.yaml`): `tailscale` (the machine **assistant** on your tailnet;
+Funnel is never on, the page is never on the internet), `app` (the page,
+inside the tailscale container's network: no port opened) and `backup`
+(every night at 03:30). The first time, **open the Tailscale link it
+prints**. It ends with the address of the page.
 
-1. checks Docker;
-2. creates `.env` (mode 600) and asks what is missing: your Claude key
-   (hidden while typed), your Tailscale login and your first name. You are
-   the **owner**;
-3. creates the data folder `~/.local/share/assistant` (mode 700);
-4. builds and starts three containers (`compose.yaml`):
-   - `tailscale`: joins your tailnet as the machine **assistant** and
-     publishes the page there only. **Funnel is never on**: the page is
-     never on the internet;
-   - `app`: the page. It uses the network of the tailscale container: no
-     port is opened on the machine;
-   - `backup`: a backup every night at 03:30;
-5. the first time, prints a **Tailscale link**: open it to add the machine
-   "assistant" to your tailnet;
-6. prints the address of the page.
-
-Run it again at any time: it only asks what is still missing, and never
-replaces a value already in `.env`.
+Run it again at any time: it only asks what is missing and never replaces
+a value already in `.env`.
 
 Where things live:
 
@@ -65,10 +55,9 @@ Where things live:
 | Data: SQLite, Google token, log, backups | `~/.local/share/assistant/` (mode 700) | **never** | **never** (mounted) |
 | Tailscale login of "assistant" | Docker volume `tailscale-state` | no | no |
 
-Other settings in `.env` (defaults are fine): `ASSISTANT_MODEL`
-(`claude-haiku-5-5`), `ASSISTANT_EFFORT` (`low`), `ASSISTANT_TIMEZONE`,
-`ASSISTANT_LANGUAGE`, `ASSISTANT_CURRENCY`, `ASSISTANT_BACKUP_KEEP` (14).
-After a change: `make up`.
+The other settings of `.env` have defaults that are fine (model, effort,
+time zone, language, currency, backups kept, data folder): see
+`.env.example`. After a change: `make up`.
 
 ## 2. Phone access
 
@@ -133,10 +122,7 @@ the machine "assistant" (Tailscale *machine sharing*), not your devices.
    ASSISTANT_WEB_USERS=you@gmail.com=You,them@gmail.com=Them
    ```
 
-What they get: their own chat; the household's to-do list (minus your
-private tasks, 🔒), recipes, shopping list and budget. Not your calendar or
-your email: the Google tools are given to the owner only, in code. See
-[HOUSEHOLD.md](HOUSEHOLD.md).
+Who sees what: [HOUSEHOLD.md](HOUSEHOLD.md).
 
 ## 5. Everyday commands
 
@@ -170,13 +156,10 @@ The `backup` container writes one file every night at 03:30, in
 assistant-2026-12-01-0330.tar.gz   ->  assistant.db, token.json, tool_calls.jsonl
 ```
 
-- The database is copied with SQLite's own backup (consistent even while
-  the page writes) and checked (`integrity_check`) before the archive is
-  written.
-- The last 14 are kept (`ASSISTANT_BACKUP_KEEP`).
-- `.env` is **not** in it (API keys): keep a copy of it apart, e.g. in a
-  password manager.
-- Not encrypted yet: anyone who can read these files can read the data.
+The database copy is consistent even while the page writes, and checked
+before the archive is written. The last 14 are kept. **`.env` is not in
+it** (API keys): keep a copy of it apart, e.g. in a password manager. Not
+encrypted yet: whoever can read these files can read the data.
 
 ```bash
 make backup     # one now
@@ -198,23 +181,26 @@ rsync -av assistant-server:.local/share/assistant/backups/ ~/assistant-backups/
 make restore FILE=~/assistant-backups/assistant-2026-12-01-0330.tar.gz
 ```
 
-It stops the page, checks the archive first (only the expected files, no
-path tricks, an intact database), asks for confirmation, keeps the current
-database as `assistant.db.before-restore-...` (to go back if it was the
-wrong file), then starts the page again.
+It stops the page, checks the archive first (expected files only, an intact
+database), asks, keeps the current database as
+`assistant.db.before-restore-...` (to go back), and starts the page again.
 
 ## 8. Move to another machine
 
-On the new machine, with a backup taken from the old one:
+1. On the old machine: `make backup`, then copy the newest file of
+   `~/.local/share/assistant/backups/` **and `.env`** to the new machine.
+2. Still on the old one: `make down`, then remove the machine "assistant"
+   in the [Tailscale admin console](https://login.tailscale.com/admin/machines).
+   Do it **before** the next step: the new machine can then take the name
+   "assistant", and the phone keeps the same address.
+3. On the new machine (with the copied `.env` in the folder, nothing is
+   asked again):
 
-```bash
-git clone git@github.com:Echo24h/Assistant.git && cd Assistant
-make setup BACKUP=~/assistant-backups/assistant-2026-12-01-0330.tar.gz
-```
-
-Then on the old machine: `make down`, and remove the old machine
-"assistant" in the Tailscale admin console, so that the new one gets the
-name (and the phone the same address).
+   ```bash
+   git clone git@github.com:Echo24h/Assistant.git && cd Assistant
+   cp ~/.env .   # the copied .env
+   make setup BACKUP=~/assistant-2026-12-01-0330.tar.gz
+   ```
 
 ## 9. Develop (without Docker)
 

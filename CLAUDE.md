@@ -21,5 +21,7 @@ Contexte et décisions : lire `docs/PLAN.md` avant toute modification.
   `claude-sonnet-5-5` seulement si l'évaluation montre que Haiku ne suffit
   pas ; noms dans la config, pas en dur partout.
 - Très petit budget : chaque appel API coûte, tester avec le faux client.
+- Commandes : `make test` (faux clients, gratuit), `make dev` (page en
+  local) ; lancement avec Docker : `make setup`, `make up` (`make help`).
 - Code et README en anglais (dépôt public) ; `docs/PLAN.md` en français.
 - Commiter ou pousser seulement si Grégory le demande.
