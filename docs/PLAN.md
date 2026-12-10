@@ -88,16 +88,22 @@ le projet et comment l'installer : `README.md` et `docs/`.
   (`tailscale`, `app` dans son réseau sans port ouvert, `backup` sans
   réseau) ; adresse fixe `https://assistant.<tailnet>.ts.net` sur
   n'importe quelle machine. Python 3.11, 3.12 et 3.14 testés.
-- **Hébergement**, à décider : Oracle Always Free (gratuit, mais une
-  instance « inactive » 7 jours peut être reprise : processeur, réseau et
-  mémoire sous 20 %), Raspberry Pi (données à la maison) ou VPS suisse.
-  Avant : passer l'application Google **en production** (sinon la
-  connexion expire tous les 7 jours).
+- **Serveur à la maison** (10.12.2026) : un ThinkPad E14 Gen 4 d'occasion
+  (Ryzen 5 PRO 5675U, 6 cœurs, 199 CHF), qui sert aussi de homelab. Les
+  données restent chez moi, pas de carte bancaire, quelques watts au repos,
+  et la batterie fait onduleur. `make server` : mises à jour automatiques,
+  jamais de veille, couvercle fermé ignoré, charge limitée à 80 % (batterie
+  toujours branchée), Docker, Tailscale SSH sur l'hôte ; aucun port ouvert
+  sur la box. Avant : application Google **en production**.
 
 ## Abandonné
 
 - Suivi de l'entraînement sportif (migration 003).
 - systemd et `sudo tailscale serve` sur l'hôte : remplacés par Docker.
+- Hébergement gratuit dans le cloud : Oracle Always Free (une instance
+  « inactive » 7 jours peut être reprise, et l'assistant est presque
+  toujours inactif) et Google Cloud `e2-micro` (carte bancaire demandée,
+  données aux États-Unis).
 - Rayons choisis dans la page, règle du singulier pour fusionner les noms :
   remplacés par le catalogue écrit à la main.
 - Sauvegardes dans le dossier du projet, même ignorées par git : risque de

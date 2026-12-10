@@ -1,7 +1,7 @@
 # Install
 
 From a fresh machine to the assistant on your phone, with Docker. To work
-on the code itself, see [Develop](#9-develop-without-docker).
+on the code itself, see [Develop](#10-develop-without-docker).
 
 1. [Install in one command](#1-install-in-one-command)
 2. [Phone access](#2-phone-access)
@@ -11,8 +11,9 @@ on the code itself, see [Develop](#9-develop-without-docker).
 6. [Update](#6-update)
 7. [Backups](#7-backups)
 8. [Move to another machine](#8-move-to-another-machine)
-9. [Develop (without Docker)](#9-develop-without-docker)
-10. [Troubleshooting](#10-troubleshooting)
+9. [Home server](#9-home-server)
+10. [Develop (without Docker)](#10-develop-without-docker)
+11. [Troubleshooting](#11-troubleshooting)
 
 ## 1. Install in one command
 
@@ -202,7 +203,61 @@ database), asks, keeps the current database as
    make setup BACKUP=~/assistant-2026-12-01-0330.tar.gz
    ```
 
-## 9. Develop (without Docker)
+## 9. Home server
+
+Any computer that stays on can host it: an old laptop, a mini PC, a
+Raspberry Pi. A small one is enough (the model runs at Anthropic, not on
+the server); a few watts at idle. The data stays at home.
+
+**Before**: put the Google app *In production* (section 3), otherwise
+`make login` is needed every 7 days on the server.
+
+1. **Install Debian** (or Ubuntu Server) from a USB stick. In the installer:
+   no desktop needed (unless you also want to use the machine as a PC),
+   no *SSH server* (Tailscale SSH replaces it). Plug it into the router with
+   a cable rather than Wi-Fi.
+2. **Prepare it**, at the machine:
+
+   ```bash
+   sudo apt-get update && sudo apt-get install -y git make
+   git clone https://github.com/Echo24h/Assistant.git && cd Assistant
+   make server
+   ```
+
+   `make server` (`deploy/server.sh`): automatic security updates, a swap
+   file if memory is small, no sleep, and on a laptop: keeps running with
+   the lid closed and stops charging at 80% (a battery always at 100% wears
+   out and can swell). Then Docker, and Tailscale on the host **with
+   Tailscale SSH**. Open the Tailscale link it prints: the machine joins
+   your tailnet as `assistant-server`. Restart it once.
+3. **From your PC**, check that you get in: `ssh <your-user>@assistant-server`.
+   No port is opened on your router: the server is reachable from your own
+   devices only.
+4. **Bring your data** (section 8, with these names). On the PC:
+
+   ```bash
+   make backup
+   scp .env "$(ls -t ~/.local/share/assistant/backups/*.tar.gz | head -1)" <your-user>@assistant-server:~
+   make down
+   docker volume rm assistant_tailscale-state   # the PC forgets the "assistant" login
+   ```
+
+   Remove the machine **assistant** in the
+   [Tailscale admin console](https://login.tailscale.com/admin/machines),
+   then on the server (`ssh <your-user>@assistant-server`):
+
+   ```bash
+   cd Assistant && mv ~/.env .
+   make setup BACKUP=~/assistant-....tar.gz   # the file you copied
+   ```
+
+   Open the Tailscale link: the page is back at the same address. Share the
+   new machine "assistant" again with the other people (section 4).
+
+The backups are then on the server: take them to your PC from time to time
+(section 7).
+
+## 10. Develop (without Docker)
 
 To change the code, run the tests and the page on your computer:
 
@@ -213,7 +268,7 @@ make test       # fake clients: no key, no network, no cost
 make dev        # the page on http://127.0.0.1:8765, as the owner, no Tailscale
 ```
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|

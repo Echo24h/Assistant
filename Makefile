@@ -12,13 +12,16 @@ export GID := $(shell id -g)
 # A one-off container with the app's image: no network, the data mounted.
 RUN    := docker compose run --rm --no-deps backup
 
-.PHONY: help setup up down logs login chat brief bugs products backup backups restore update \
+.PHONY: help server setup up down logs login chat brief bugs products backup backups restore update \
         install test dev
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 # --- Run it (Docker) ---
+
+server: ## Prepare a fresh Debian/Ubuntu server, once (updates, Docker, Tailscale SSH)
+	@sh deploy/server.sh
 
 setup: ## Install everything in one command (BACKUP=file to restore one first)
 	@BACKUP="$(BACKUP)" sh deploy/setup.sh

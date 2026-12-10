@@ -59,7 +59,7 @@ make setup
 
 One command, with Docker: it asks for a Claude API key and your Tailscale
 login, then starts everything. Full guide (accounts, optional Google, a
-second person, backups, moving to another machine):
+second person, backups, moving to another machine, a home server):
 [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Commands
