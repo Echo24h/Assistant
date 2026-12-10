@@ -1162,6 +1162,12 @@ fr = "Tête de Moine"
 en = "Tête de Moine"
 aisle = "frais"
 
+[saint_etienne_cheese]
+fr = "Fromage Saint-Étienne"
+en = "Saint-Étienne cheese"
+aisle = "frais"
+aliases = ["saint-étienne", "saint étienne", "st-étienne", "fromage st-étienne"]
+
 [fondue_cheese]
 fr = "Fondue moitié-moitié"
 en = "Fondue cheese mix"
